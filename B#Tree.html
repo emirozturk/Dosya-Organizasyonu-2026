@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B# ağacı · adım adım ekleme</title>
+<style>
+/*
+VOICE  ders aracı, sakin ve açık, Dosya Organizasyonu slaytlarının dili
+IDEA   tahtada adım adım çizilen ağaç, yanında hocanın kural defteri
+PICTURE büyük SVG ağaç, taşan hücre kesikli, dağıtım dizisi ağacın altında
+COLOUR slayt paleti RUST #C0622C, TEAL #2E7D8A, SLATE #3E4E57, beyaz zemin
+TYPE   Cambria başlık, Calibri gövde
+LAYOUT üstte giriş çubuğu, solda sahne, sağda kural sütunu, dar ekranda alt alta
+*/
+:root{color-scheme:light;--rust:#C0622C;--teal:#2E7D8A;--slate:#3E4E57;--panel:#F4F5F6;--text:#1E2428;--gray:#5E6970;--line:#C3CBD0;--rustl:#F6E3D6;--teall:#D9ECEF}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:16px/1.5 Calibri,Carlito,"Segoe UI",system-ui,sans-serif;color:var(--text);background:#fff;overflow-x:clip}
+header{background:linear-gradient(135deg,#232D33,#3E4E57);color:#fff;padding:16px max(3vw,16px)}
+header h1{margin:0;font:600 24px/1.15 Cambria,Georgia,serif}
+header p{margin:4px 0 0;opacity:.8;font-size:14px}
+.wrap{max-width:1320px;margin:0 auto;padding:16px max(3vw,16px) 32px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--panel);padding:12px 14px;border-radius:6px}
+.bar label{display:flex;flex-direction:column;font-size:13px;color:var(--gray);gap:4px}
+.bar .grow{flex:1 1 320px}
+input[type=text],select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--text)}
+button{font:inherit;font-size:15px;min-height:40px;padding:6px 14px;border-radius:4px;border:1px solid var(--slate);background:#fff;color:var(--slate);cursor:pointer}
+button.pri{background:var(--slate);color:#fff}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--rust);outline-offset:1px}
+.err{color:var(--rust);font-size:14px;margin-top:6px;min-height:20px}
+.nav{display:flex;gap:8px;align-items:center;margin:10px 0 6px;flex-wrap:wrap}
+.nav input[type=range]{flex:1 1 200px;accent-color:var(--slate)}
+.counter{font-size:14px;color:var(--gray);white-space:nowrap}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.chip{min-width:40px;padding:4px 8px;text-align:center;border-radius:4px;font:700 15px/1.4 Consolas,Menlo,monospace;cursor:pointer;background:var(--slate);color:#fff;border:0}
+.chip.done{background:var(--panel);color:#9AA3A8}
+.chip.cur{background:var(--rust);color:#fff}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.title{margin:0 0 4px;font:600 22px/1.2 Cambria,Georgia,serif}
+.desc{margin:0 0 10px;font-size:16.5px;max-width:880px;min-height:50px}
+.desc b{color:var(--rust)}
+.stage{border:1px solid #E3E7EA;border-radius:6px;padding:12px;overflow:auto;min-height:360px;display:flex;align-items:center;justify-content:center}
+svg text{font-family:Calibri,Carlito,"Segoe UI",sans-serif}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--gray);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:16px;height:16px;border:1.5px solid var(--slate);display:inline-block}
+aside{display:flex;flex-direction:column;gap:14px}
+.card{border-radius:6px;padding:14px 16px;background:var(--panel)}
+.card h3{margin:0 0 6px;font:600 13px/1.3 Calibri,sans-serif;color:var(--gray);text-transform:none}
+.now{background:var(--teall);border-left:5px solid var(--teal)}
+.now .rn{font:600 20px/1.2 Cambria,Georgia,serif;color:var(--teal);margin-bottom:6px}
+.now.warn{background:var(--rustl);border-left-color:var(--rust)}
+.now.warn .rn{color:var(--rust)}
+.calc{font:15px/1.5 Consolas,Menlo,monospace;margin-top:8px;white-space:pre-wrap}
+ol.rules{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+ol.rules li{padding:7px 10px;border-radius:4px;font-size:14px;line-height:1.35;border:1px solid transparent}
+ol.rules li b{display:block;font-size:14.5px}
+ol.rules li.on{background:#fff;border-color:var(--teal);box-shadow:0 1px 0 var(--teal)}
+ol.rules li.on b{color:var(--teal)}
+.formula{font:600 17px/1.4 Cambria,Georgia,serif;color:var(--rust);margin:2px 0 4px}
+.small{font-size:13.5px;color:var(--gray);line-height:1.4}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 5px;font-size:12px}
+@media(prefers-reduced-motion:no-preference){.stage svg{animation:f .25s ease-out}@keyframes f{from{opacity:.4}to{opacity:1}}}
+</style>
+</head>
+<body>
+<header>
+  <h1>B# ağacı · adım adım ekleme</h1>
+  <p>Dosya Organizasyonu · Hafta 11 · anahtarları girin, ağaç her adımda kuralıyla birlikte çizilir</p>
+</header>
+<div class="wrap">
+  <div class="bar">
+    <label class="grow">Anahtarlar (boşluk ya da virgülle)
+      <input type="text" id="keys" value="80 50 100 90 60 65 70 75 55 64 51 76 77 78 200 300 150"></label>
+    <label>Düğüm kapasitesi
+      <select id="cap"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+    <button class="pri" id="build">Oluştur</button>
+    <button id="ornek">Ders örneği</button>
+    <button id="rast">Rastgele</button>
+  </div>
+  <div class="err" id="err"></div>
+
+  <div class="nav">
+    <button id="first" title="Başa (Home)">⏮</button>
+    <button id="prev" title="Geri (←)">◀ Geri</button>
+    <button id="next" class="pri" title="İleri (→)">İleri ▶</button>
+    <button id="last" title="Sona (End)">⏭</button>
+    <button id="play">Oynat</button>
+    <input type="range" id="slider" min="0" value="0" aria-label="Adım">
+    <span class="counter" id="counter"></span>
+  </div>
+  <div class="keys" id="chips"></div>
+
+  <div class="main">
+    <section>
+      <h2 class="title" id="ttl"></h2>
+      <p class="desc" id="desc"></p>
+      <div class="stage" id="stage"></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--teal)"></i>iç düğüm (ayırıcılar)</span>
+        <span><i class="sw" style="background:#fff"></i>yaprak</span>
+        <span><i class="sw" style="background:var(--rust)"></i>eklenen anahtar</span>
+        <span><i class="sw" style="border-style:dashed;border-color:var(--rust)"></i>taşan hücre</span>
+        <span><i class="sw" style="background:var(--rustl)"></i>dağıtıma giren düğümler</span>
+        <span><i class="sw" style="background:var(--teall);border-color:var(--teal)"></i>değişen düğüm</span>
+      </div>
+      <p class="small" style="margin-top:8px">Klavye <kbd>←</kbd> <kbd>→</kbd> adım, <kbd>Home</kbd> <kbd>End</kbd> baş ve son. Bir anahtara tıklamak o anahtarın ilk adımına gider.</p>
+    </section>
+    <aside>
+      <div class="card now" id="now"><h3>Bu adımda uygulanan kural</h3><div class="rn" id="rn"></div><div id="rd"></div><div class="calc" id="rc"></div></div>
+      <div class="card">
+        <h3>B# ağacı oluşturma kuralları</h3>
+        <ol class="rules" id="rules"></ol>
+        <div style="margin-top:12px" class="formula">Mk = ⌊(r + 1) / n⌋</div>
+        <div class="small">r dağıtılacak kayıt sayısı (düğümlerin kayıtları, aralarındaki ayırıcı ve yeni kayıt), n oluşacak düğüm sayısı. Sıralı dizide Mk. kayıt üst düğüme çıkar, solundakiler sol düğüme, sağındakiler sağ düğüme gider. n = 3 iken önce r kayıt için n = 3, sonra kalan kayıtlar için n = 2 alınır.</div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script id="alg">
+const RULES=[
+ {id:"ara",ad:"Yaprağın bulunması",t:"Kökten başlanır, anahtar ayırıcıdan küçükse sola, büyük ya da eşitse sağa inilir."},
+ {id:"r1",ad:"Yerinde ekleme",t:"Hedef düğümde boş yer varsa kayıt sıralı yerine girer, başka düğüm değişmez."},
+ {id:"tas",ad:"Taşma",t:"Düğüm kapasitesinden bir fazla kayda ulaşırsa taşar, aşağıdaki kurallardan biri uygulanır."},
+ {id:"r2",ad:"Sağ kardeşe yeniden dağıtım",t:"Sağ kardeşte boş yer varsa iki düğümün kayıtları ve aradaki ayırıcı yeniden dağıtılır (n = 2). Düğüm sayısı değişmez."},
+ {id:"r3",ad:"Sol kardeşe yeniden dağıtım",t:"Sağ kardeş yoksa ya da doluysa ve sol kardeşte boş yer varsa aynı dağıtım sol kardeşle yapılır (n = 2)."},
+ {id:"r4",ad:"İkiye üç bölünme",t:"Kardeşler de doluysa taşan düğüm ve sağ kardeşi (yoksa sol kardeşi) üç düğüme bölünür (n = 3). İki mukayese kaydı üst düğüme çıkar."},
+ {id:"r5",ad:"Kök bölünmesi",t:"Taşan düğüm kökse kardeşi yoktur. İkiye bölünür (n = 2), Mk. kayıt yeni kök olur ve ağaç bir seviye büyür."},
+ {id:"ust",ad:"Üst düğüme yayılma",t:"Mukayese kaydı üst düğümü taşırırsa aynı kurallar bir üst seviyede uygulanır."}
+];
+let NID=0;
+const yeni=(k,c)=>({id:++NID,k,c:c||null});
+const kopya=n=>JSON.parse(JSON.stringify(n));
+const br=(a,x)=>{let i=0;while(i<a.length&&a[i]<=x)i++;return i};
+const L=a=>"["+a.join(" ")+"]";
+function simule(keys,C){
+  NID=0;let root=yeni([]);const S=[];
+  const snap=(o)=>S.push(Object.assign({tree:kopya(root)},o));
+  keys.forEach((k,ki)=>{
+    // yol
+    const path=[];let n=root;
+    while(n.c){const i=br(n.k,k);path.push([n,i]);n=n.c[i]}
+    const leaf=n;
+    snap({ki,k,rule:"ara",yol:path.map(p=>p[0].id).concat(leaf.id),
+      title:`${k} ekleniyor`,desc:path.length?`${k} kökten aşağı iner ve <b>${L(leaf.k)}</b> yaprağına ulaşır.`:`Ağaçta tek düğüm var, ${k} bu düğüme eklenecek.`});
+    leaf.k.push(k);leaf.k.sort((a,b)=>a-b);
+    if(leaf.k.length<=C){
+      snap({ki,k,rule:"r1",degis:[leaf.id],title:`${k} yaprakta yer buldu`,desc:`Düğümde boş yer vardı, ${k} sıralı yerine girdi. Düğüm <b>${L(leaf.k)}</b> oldu.`});
+      return;
+    }
+    snap({ki,k,rule:"tas",tas:leaf.id,title:`${k} düğümü taşırdı`,desc:`Düğüm ${C} kayıt alabilir, ${k} ile ${C+1} kayıt oldu. Taşma giderilmeli.`});
+    let node=leaf;
+    while(node.k.length>C){
+      const par=path.length?path[path.length-1]:null;
+      if(!par){
+        const r=node.k.slice(),nc=node.c,mk=Math.floor((r.length+1)/2);
+        snap({ki,k,rule:"r5",tas:node.id,kume:[node.id],seri:r,mks:[mk-1],title:`Kök bölünür`,
+          desc:`Taşan düğüm kök, kardeşi yok. İkiye bölünür ve <b>${r[mk-1]}</b> yeni köke çıkar.`,
+          calc:`r = ${r.length}, n = 2\nMk = ⌊${r.length+1} / 2⌋ = ${mk} → ${r[mk-1]}`});
+        const A=yeni(r.slice(0,mk-1),nc?nc.slice(0,mk):null),B=yeni(r.slice(mk),nc?nc.slice(mk):null);
+        root=yeni([r[mk-1]],[A,B]);
+        snap({ki,k,rule:"r5",degis:[A.id,B.id,root.id],title:`${r[mk-1]} yeni kök oldu`,desc:`Sol düğüm <b>${L(A.k)}</b>, sağ düğüm <b>${L(B.k)}</b>. Ağaç bir seviye büyüdü.`});
+        break;
+      }
+      path.pop();
+      const [P,i]=par,cnt=P.c.length;
+      let a,adet,n,rule,kard;
+      if(i+1<cnt&&P.c[i+1].k.length<C){a=i;adet=2;n=2;rule="r2";kard=P.c[i+1]}
+      else if(i>0&&P.c[i-1].k.length<C){a=i-1;adet=2;n=2;rule="r3";kard=P.c[i-1]}
+      else if(cnt>1){a=i+1<cnt?i:i-1;adet=2;n=3;rule="r4";kard=P.c[a===i?i+1:i-1]}
+      const grp=P.c.slice(a,a+adet);
+      let r=[],ch=[];
+      grp.forEach((g,j)=>{r=r.concat(g.k);if(g.c)ch=ch.concat(g.c);if(j<adet-1)r.push(P.k[a+j])});
+      const eskiAyr=P.k.slice(a,a+adet-1);
+      let kal=r.slice(),kc=ch,yen=[],ayr=[],mks=[],off=0,lines=[],m=n;
+      while(m>1){
+        const mk=Math.floor((kal.length+1)/m);
+        lines.push(`${lines.length?"kalan ":""}r = ${kal.length}, n = ${m}\nMk = ⌊${kal.length+1} / ${m}⌋ = ${mk} → ${kal[mk-1]}`);
+        mks.push(off+mk-1);off+=mk;
+        yen.push(yeni(kal.slice(0,mk-1),ch.length?kc.slice(0,mk):null));
+        ayr.push(kal[mk-1]);
+        if(ch.length)kc=kc.slice(mk);
+        kal=kal.slice(mk);m--;
+      }
+      yen.push(yeni(kal,ch.length?kc:null));
+      const kname=rule==="r3"?"Sol":"Sağ";
+      const dd=rule==="r4"?`${kname} kardeş <b>${L(kard.k)}</b> de dolu. İki düğüm üç düğüme bölünür, <b>${ayr.join(" ve ")}</b> üst düğüme çıkar.`
+        :`${kname} kardeş <b>${L(kard.k)}</b> içinde boş yer var. Bölünme yok, kayıtlar iki düğüm arasında yeniden dağıtılır.`;
+      snap({ki,k,rule,tas:node.id,kume:grp.map(g=>g.id),seri:r,mks,title:rule==="r4"?"İkiye üç bölünme":`${kname} kardeşe yeniden dağıtım`,
+        desc:dd+` Dağıtıma ${r.length} kayıt girer (aradaki ayırıcı ${eskiAyr.join(", ")} dahil).`,calc:lines.join("\n")});
+      P.c.splice(a,adet,...yen);P.k.splice(a,adet-1,...ayr);
+      const ini=eskiAyr.filter(x=>!ayr.includes(x));
+      snap({ki,k,rule,degis:yen.map(g=>g.id).concat(P.id),title:rule==="r4"?`${ayr.join(" ve ")} üst düğüme çıktı`:`${ayr[0]} üst düğüme çıktı`,
+        desc:`Düğümler ${yen.map(g=>"<b>"+L(g.k)+"</b>").join(", ")} oldu, üst düğüm <b>${L(P.k)}</b>.`+(ini.length?` Önceki ayırıcı ${ini.join(", ")} alt düğüme indi.`:"")});
+      node=P;
+      if(node.k.length>C) snap({ki,k,rule:"ust",tas:node.id,title:"Üst düğüm taştı",desc:`Çıkan kayıt üst düğümü <b>${L(node.k)}</b> yaptı, ${C+1} kayıt. Aynı kurallar bir üst seviyede uygulanır.`});
+    }
+  });
+  return S;
+}
+if(typeof module!=="undefined")module.exports={simule};
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const CW=44,CH=36,GAP=22,VG=78;
+let S=[],cur=0,C=4,KEYS=[],timer=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+$("rules").innerHTML=RULES.map(r=>`<li data-r="${r.id}"><b>${r.ad}</b>${r.t}</li>`).join("");
+
+function width(n){const w=Math.max(C,n.k.length)*CW;if(!n.c)return w;const s=n.c.reduce((a,c)=>a+width(c),0)+GAP*(n.c.length-1);return Math.max(w,s)}
+function place(n,x,y,out){
+  const W=width(n),nw=Math.max(C,n.k.length)*CW;
+  const nx=x+(W-nw)/2;out.push({n,x:nx,y,nw});
+  if(n.c){const s=n.c.reduce((a,c)=>a+width(c),0)+GAP*(n.c.length-1);let cx=x+(W-s)/2;
+    n.c.forEach((c,j)=>{const cw=width(c);const o=place(c,cx,y+CH+VG,out);out.push({e:1,x1:nx+j*CW,y1:y+CH,x2:o.x+o.nw/2,y2:y+CH+VG,yol:0,pid:n.id,cid:c.id});cx+=cw+GAP})}
+  return {x:nx,nw};
+}
+function ciz(st){
+  const out=[];place(st.tree,0,10,out);
+  const W=width(st.tree);let H=Math.max(...out.filter(o=>!o.e).map(o=>o.y))+CH+12;
+  const yol=new Set(st.yol||[]),kume=new Set(st.kume||[]),deg=new Set(st.degis||[]);
+  let sw=0;if(st.seri)sw=st.seri.length*CW+40;
+  const TW=Math.max(W,sw);const off=(TW-W)/2;
+  let g="";
+  out.filter(o=>o.e).forEach(o=>{const on=yol.has(o.pid)&&yol.has(o.cid);g+=`<line x1="${o.x1+off}" y1="${o.y1}" x2="${o.x2+off}" y2="${o.y2}" stroke="${on?"#C0622C":"#AEB6BB"}" stroke-width="${on?2.6:1.4}"/>`});
+  out.filter(o=>!o.e).forEach(o=>{
+    const n=o.n,ic=!!n.c,cells=Math.max(C,n.k.length);
+    for(let i=0;i<cells;i++){
+      const v=n.k[i],x=o.x+off+i*CW,fazla=i>=C;
+      let fill=ic&&v!==undefined?"#2E7D8A":"#fff",tc=ic?"#fff":"#1E2428";
+      if(kume.has(n.id))fill=ic&&v!==undefined?"#5E9AA4":"#F6E3D6";
+      if(deg.has(n.id)&&!ic)fill="#D9ECEF";
+      if(v===st.k&&v!==undefined){fill="#C0622C";tc="#fff"}
+      const stroke=fazla?"#C0622C":(deg.has(n.id)?"#2E7D8A":(yol.has(n.id)?"#C0622C":"#3E4E57"));
+      g+=`<rect x="${x}" y="${o.y}" width="${CW}" height="${CH}" fill="${fill}" stroke="${stroke}" stroke-width="${fazla||deg.has(n.id)||yol.has(n.id)?2.4:1.3}" ${fazla?'stroke-dasharray="5 3"':""}/>`;
+      if(v!==undefined)g+=`<text x="${x+CW/2}" y="${o.y+CH/2+6}" text-anchor="middle" font-size="${String(v).length>3?14:17}" font-weight="700" fill="${tc}">${esc(v)}</text>`;
+    }
+    if(st.tas===n.id)g+=`<text x="${o.x+off+C*CW+CW/2}" y="${o.y-6}" text-anchor="middle" font-size="13" font-weight="700" fill="#C0622C">taşma</text>`;
+  });
+  if(st.seri){
+    const y0=H+28,x0=(TW-st.seri.length*CW)/2+10;
+    g+=`<text x="${x0-12}" y="${y0+CH/2+6}" text-anchor="end" font-size="18" font-style="italic" font-family="Cambria,Georgia,serif" fill="#1E2428">r</text>`;
+    st.seri.forEach((v,i)=>{const m=st.mks.includes(i);
+      g+=`<rect x="${x0+i*CW}" y="${y0}" width="${CW}" height="${CH}" fill="${m?"#2E7D8A":"#F4F5F6"}" stroke="#3E4E57" stroke-width="1.3"/>`;
+      g+=`<text x="${x0+i*CW+CW/2}" y="${y0+CH/2+6}" text-anchor="middle" font-size="${String(v).length>3?14:17}" font-weight="700" fill="${m?"#fff":(v===st.k?"#C0622C":"#1E2428")}">${esc(v)}</text>`;
+      g+=`<text x="${x0+i*CW+CW/2}" y="${y0+CH+16}" text-anchor="middle" font-size="12" fill="#5E6970">${i+1}</text>`});
+    H=y0+CH+24;
+  }
+  return `<svg viewBox="-6 0 ${TW+12} ${H}" width="${TW+12}" height="${H}" style="max-width:100%;height:auto" role="img" aria-label="B# ağacı">${g}</svg>`;
+}
+function goster(){
+  if(!S.length)return;
+  const st=S[cur];
+  $("stage").innerHTML=ciz(st);
+  $("ttl").textContent=`${cur+1}. adım · ${st.title}`;
+  $("desc").innerHTML=st.desc;
+  const r=RULES.find(x=>x.id===st.rule);
+  $("rn").textContent=r.ad;$("rd").textContent=r.t;$("rc").textContent=st.calc||"";
+  $("now").classList.toggle("warn",st.rule==="tas"||st.rule==="ust");
+  document.querySelectorAll("#rules li").forEach(li=>li.classList.toggle("on",li.dataset.r===st.rule));
+  $("chips").innerHTML=KEYS.map((k,i)=>`<button class="chip ${i<st.ki?"done":(i===st.ki?"cur":"")}" data-i="${i}">${esc(k)}</button>`).join("");
+  $("slider").value=cur;$("counter").textContent=`${cur+1} / ${S.length} · anahtar ${st.ki+1} / ${KEYS.length}`;
+  $("prev").disabled=$("first").disabled=cur===0;$("next").disabled=$("last").disabled=cur===S.length-1;
+}
+function git(i){cur=Math.max(0,Math.min(S.length-1,i));goster()}
+function kur(){
+  dur();
+  const raw=$("keys").value.split(/[\s,;]+/).filter(Boolean);
+  const bad=raw.filter(x=>!/^-?\d+$/.test(x));
+  const nums=raw.filter(x=>/^-?\d+$/.test(x)).map(Number);
+  const seen=new Set(),tek=[],cift=[];
+  nums.forEach(x=>seen.has(x)?cift.push(x):(seen.add(x),tek.push(x)));
+  let m=[];if(bad.length)m.push(`Sayı olmayan girdiler atlandı (${bad.map(esc).join(", ")}).`);
+  if(cift.length)m.push(`Tekrar eden anahtarlar atlandı (${cift.join(", ")}).`);
+  if(!tek.length){$("err").innerHTML="En az bir tamsayı anahtar girin.";return}
+  $("err").innerHTML=m.join(" ");
+  C=+$("cap").value;KEYS=tek;S=simule(KEYS,C);
+  $("slider").max=S.length-1;git(0);
+}
+function dur(){if(timer){clearInterval(timer);timer=null;$("play").textContent="Oynat"}}
+$("build").onclick=kur;
+$("ornek").onclick=()=>{$("keys").value="80 50 100 90 60 65 70 75 55 64 51 76 77 78 200 300 150";$("cap").value="4";kur()};
+$("rast").onclick=()=>{const s=new Set();while(s.size<18)s.add(10+Math.floor(Math.random()*90));$("keys").value=[...s].join(" ");kur()};
+$("keys").addEventListener("keydown",e=>{if(e.key==="Enter")kur()});
+$("prev").onclick=()=>{dur();git(cur-1)};$("next").onclick=()=>{dur();git(cur+1)};
+$("first").onclick=()=>{dur();git(0)};$("last").onclick=()=>{dur();git(S.length-1)};
+$("slider").oninput=e=>{dur();git(+e.target.value)};
+$("play").onclick=()=>{if(timer){dur();return}if(cur===S.length-1)git(0);$("play").textContent="Durdur";timer=setInterval(()=>{if(cur>=S.length-1)dur();else git(cur+1)},1400)};
+$("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;dur();git(S.findIndex(s=>s.ki===+b.dataset.i))};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"&&e.target.type==="text")return;
+  if(e.key==="ArrowRight"){e.preventDefault();dur();git(cur+1)}else if(e.key==="ArrowLeft"){e.preventDefault();dur();git(cur-1)}
+  else if(e.key==="Home"){e.preventDefault();dur();git(0)}else if(e.key==="End"){e.preventDefault();dur();git(S.length-1)}});
+kur();
+}
+</script>
+</body>
+</html>

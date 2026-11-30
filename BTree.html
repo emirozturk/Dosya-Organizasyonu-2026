@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B-tree (B-ağacı) · adım adım ekleme</title>
+<style>
+  :root{
+    --rust:#C0622C; --teal:#2E7D8A; --slate:#3E4E57; --panel:#F4F5F6;
+    --text:#1E2428; --gray:#6B767D; --line:#C3CBD0; --cell:#E9ECEF; --rustl:#F6E3D6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Calibri,Carlito,"Segoe UI",system-ui,sans-serif;color:var(--text);background:#fff}
+  header{background:linear-gradient(135deg,#2B373E,#3E4E57);color:#fff;padding:14px 24px}
+  header h1{margin:0;font-family:Cambria,Georgia,serif;font-weight:600;font-size:22px}
+  header p{margin:4px 0 0;opacity:.8;font-size:14px}
+  .wrap{max-width:1280px;margin:0 auto;padding:16px 24px 32px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--panel);padding:12px 14px;border-radius:6px}
+  .bar label{display:flex;flex-direction:column;font-size:12px;color:var(--gray);gap:4px}
+  .bar input[type=text]{font:inherit;font-size:17px;padding:7px 10px;border:1px solid var(--line);border-radius:4px;min-width:340px;letter-spacing:.06em}
+  .bar select{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:4px}
+  button{font:inherit;font-size:15px;padding:8px 14px;border-radius:4px;border:1px solid var(--slate);background:#fff;color:var(--slate);cursor:pointer}
+  button.pri{background:var(--slate);color:#fff}
+  button:disabled{opacity:.35;cursor:default}
+  .nav{display:flex;gap:8px;align-items:center;margin:14px 0 8px;flex-wrap:wrap}
+  .counter{margin-left:auto;font-size:14px;color:var(--gray)}
+  .keys{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+  .chip{min-width:34px;padding:4px 8px;text-align:center;border:1px solid var(--line);border-radius:4px;font-size:15px;cursor:pointer;background:#fff;color:var(--gray)}
+  .chip.done{color:var(--text);border-color:var(--slate)}
+  .chip.cur{background:var(--rust);border-color:var(--rust);color:#fff;font-weight:700}
+  .head{display:flex;justify-content:space-between;align-items:baseline;gap:20px;margin-top:6px}
+  .head h2{margin:0;font-size:22px}
+  .head .stat{color:var(--rust);font-weight:700;font-size:17px;white-space:nowrap}
+  .desc{font-size:16px;line-height:1.45;margin:6px 0 4px;min-height:48px;max-width:980px}
+  .stage{border:1px solid #E3E7EA;border-radius:6px;padding:10px;overflow:auto;min-height:320px;display:flex;align-items:center;justify-content:center}
+  svg text{font-family:Calibri,Carlito,"Segoe UI",sans-serif}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--gray);margin-top:10px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:16px;height:16px;border:1.5px solid var(--slate);display:inline-block}
+  .note{font-size:13px;color:var(--gray);margin-top:6px}
+  kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 5px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>B-tree (B-ağacı) · adım adım ekleme</h1>
+  <p>İç düğümler her çocuğun en büyük anahtarını tutar · taşan düğüm ikiye bölünür, en büyük anahtarlar üst düzeye yükseltilir</p>
+</header>
+<div class="wrap">
+  <div class="bar">
+    <label>Anahtarlar (boşlukla ya da bitişik)
+      <input id="inp" type="text" value="M A K T B R E P C L N D H">
+    </label>
+    <label>Kapasite (düğüm başına en fazla anahtar)
+      <select id="cap">
+        <option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option>
+      </select>
+    </label>
+    <button class="pri" id="build">Oluştur</button>
+  </div>
+
+  <div class="nav">
+    <button id="first" title="Başa">⏮ Başa</button>
+    <button id="prev" title="Geri (←)">◀ Geri</button>
+    <button id="next" class="pri" title="İleri (→)">İleri ▶</button>
+    <button id="last" title="Sona">Sona ⏭</button>
+    <span class="counter" id="counter"></span>
+  </div>
+  <div class="keys" id="keys"></div>
+
+  <div class="head"><h2 id="title"></h2><span class="stat" id="stat"></span></div>
+  <div class="desc" id="desc"></div>
+  <div class="stage"><svg id="svg"></svg></div>
+
+  <div class="legend">
+    <span><i class="sw" style="background:var(--rust);border-color:var(--rust)"></i>yeni eklenen anahtar</span>
+    <span><i class="sw" style="background:var(--teal);border-color:var(--teal)"></i>üst düzeye yazılan ya da güncellenen anahtar</span>
+    <span><i class="sw" style="background:var(--rustl);border:1.5px dashed var(--rust)"></i>kapasite dışı (taşan) hücre</span>
+    <span><i class="sw" style="background:#fff"></i>boş hücre</span>
+  </div>
+  <p class="note">Gezinme için <kbd>←</kbd> <kbd>→</kbd> tuşları ya da üstteki anahtar kutucukları kullanılabilir. Bölünmede sol düğüm ⌈(kapasite+1)/2⌉ anahtar alır, kapasite 4 için 3 ve 2.</p>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  let frames = [], cur = 0, keyList = [], CAP = 4, numeric = false;
+  let uid = 0;
+
+  const cmp = (a,b) => numeric ? (Number(a)-Number(b)) : a.localeCompare(b,'tr');
+  const mk = (keys, children) => ({id:++uid, keys, children});
+  const clone = n => n ? {id:n.id, keys:n.keys.slice(), children:n.children ? n.children.map(clone) : null} : null;
+  const maxKey = n => n.keys[n.keys.length-1];
+
+  function parse(s){
+    s = s.trim();
+    if(!s) return [];
+    let t = /[\s,;]/.test(s) ? s.split(/[\s,;]+/).filter(Boolean) : Array.from(s);
+    t = t.map(x => x.toLocaleUpperCase('tr'));
+    numeric = t.every(x => /^-?\d+(\.\d+)?$/.test(x));
+    return t;
+  }
+
+  function countNodes(n){ return n ? 1 + (n.children ? n.children.reduce((a,c)=>a+countNodes(c),0) : 0) : 0; }
+  function height(n){ let h=0; while(n){ h++; n = n.children ? n.children[0] : null; } return h; }
+  function contains(n,k){
+    if(!n) return false;
+    if(!n.children) return n.keys.some(x=>cmp(x,k)===0);
+    let i = n.keys.findIndex(x=>cmp(x,k)>=0);
+    return i<0 ? false : contains(n.children[i],k);
+  }
+
+  let curKey;
+  function push(root, opt){
+    frames.push(Object.assign({tree:clone(root), hl:{}, upd:{}, over:null, k:curKey}, opt));
+  }
+
+  function build(){
+    keyList = parse($('inp').value);
+    CAP = parseInt($('cap').value,10);
+    frames = []; uid = 0;
+    let root = null;
+    push(root, {title:'Boş ağaç', desc:`Ağaç tek bir boş kayıtla başlayacak. Düğüm başına en fazla ${CAP} anahtar bulunabilir. İlerlemek için “İleri” düğmesine basın.`, ki:-1});
+
+    keyList.forEach((k, ki) => {
+      curKey = k;
+      if(root && contains(root,k)){
+        push(root,{title:`${k} zaten ağaçta`, desc:`${k} anahtarı ağaçta bulunduğundan ikinci kez eklenmedi.`, ki});
+        return;
+      }
+      if(!root){
+        root = mk([k], null);
+        push(root,{title:`${k} eklendi`, desc:`İlk anahtar ${k} boş kayda yazıldı. Bu kayıt hem kök hem yapraktır.`, hl:{[root.id]:k}, ki});
+        return;
+      }
+      // in
+      const path = [];
+      let n = root, upd = {}, raised = false;
+      while(n.children){
+        let i = n.keys.findIndex(x=>cmp(x,k)>=0);
+        if(i<0){ i = n.keys.length-1; n.keys[i] = k; upd[n.id] = k; raised = true; }
+        path.push({node:n, idx:i});
+        n = n.children[i];
+      }
+      n.keys.push(k); n.keys.sort(cmp);
+      const leafKeys = n.keys.length;
+
+      if(leafKeys <= CAP){
+        let d = `${k} anahtarının gideceği yaprakta yer olduğundan anahtar yaprağa sıralı olarak yerleşti. Split (bölünme) gerekmedi.`;
+        if(raised) d += ` ${k} ağaçtaki en büyük anahtar olduğu için yol üzerindeki üst düzey anahtarlar ${k} olarak güncellendi.`;
+        push(root,{title:`${k} eklendi`, desc:d, hl:{[n.id]:k}, upd, ki});
+        return;
+      }
+
+      // overflow
+      let d0 = `${k} eklenince yaprakta ${leafKeys} anahtar oldu, oysa kapasite ${CAP}. Kesikli hücre kapasitenin dışında kalan anahtarı gösteriyor. Düğüm bölünecek.`;
+      if(raised) d0 += ` ${k} en büyük anahtar olduğundan üst düzeydeki karşılığı da güncellendi.`;
+      push(root,{title:`${k} eklendi · düğüm taştı`, desc:d0, hl:{[n.id]:k}, upd, over:n.id, ki});
+
+      // bölme
+      let child = n, level = 0;
+      while(child && child.keys.length > CAP){
+        const L = Math.ceil(child.keys.length/2);
+        const left = mk(child.keys.slice(0,L), child.children ? child.children.slice(0,L) : null);
+        const right = mk(child.keys.slice(L), child.children ? child.children.slice(L) : null);
+        left.id = child.id;
+        const a = maxKey(left), b = maxKey(right);
+        const hl = {}; if(left.keys.some(x=>x===k)) hl[left.id]=k; if(right.keys.some(x=>x===k)) hl[right.id]=k;
+        const kind = child.children ? 'İç düğüm' : 'Yaprak';
+        let parent, desc;
+        if(path.length === 0){
+          root = mk([a,b],[left,right]);
+          parent = root;
+          desc = `${kind} ikiye bölündü. Sol düğüm ${left.keys.length}, sağ düğüm ${right.keys.length} anahtar aldı. Bölünen düğüm kök olduğundan yeni bir kök oluştu ve iki düğümün en büyük anahtarları ${a} ve ${b} köke yazıldı. Ağaç bir seviye büyüdü, kök yukarıda ortaya çıktı.`;
+        } else {
+          const {node:p, idx} = path.pop();
+          p.keys.splice(idx,1,a,b);
+          p.children.splice(idx,1,left,right);
+          parent = p;
+          desc = `${kind} ikiye bölündü. Sol düğüm ${left.keys.length}, sağ düğüm ${right.keys.length} anahtar aldı. Yeni düğümün en büyük anahtarı ${b} üst düzeye yükseltildi (promotion), eski düğümün karşılığı ${a} olarak güncellendi.`;
+        }
+        const over = parent.keys.length > CAP ? parent.id : null;
+        if(over) desc += ` Bu yükseltme üst düğümü taşırdı. Üst düğümde ${parent.keys.length} anahtar var, o da bölünecek.`;
+        else desc += ` Ağacın yüksekliği ${height(root)}.`;
+        push(root,{title: level===0 ? `${kind} bölündü` : `${kind} bölündü · bölünme yukarı yayıldı`, desc, hl, upd:{[parent.id]:[a,b]}, over, ki});
+        child = parent; level++;
+      }
+    });
+    curKey = undefined;
+    cur = 0;
+    renderKeys();
+    show();
+  }
+
+  function renderKeys(){
+    const box = $('keys'); box.innerHTML = '';
+    keyList.forEach((k,i)=>{
+      const c = document.createElement('div');
+      c.className = 'chip'; c.textContent = k; c.dataset.i = i;
+      c.onclick = () => { let j = -1; frames.forEach((f,fi)=>{ if(f.ki===i) j = fi; }); if(j>=0){ cur=j; show(); } };
+      box.appendChild(c);
+    });
+  }
+
+  // çizim
+  const CW = 46, CH = 46, GAPX = 22, GAPY = 78, PAD = 20;
+  function layout(n, frame){
+    const cells = Math.max(CAP, n.keys.length);
+    n._w = cells*CW + (n.keys.length > CAP ? 8 : 0);
+    if(!n.children){ n._tw = n._w; return; }
+    n.children.forEach(c=>layout(c,frame));
+    const sum = n.children.reduce((a,c)=>a+c._tw,0) + GAPX*(n.children.length-1);
+    n._tw = Math.max(n._w, sum);
+  }
+  function place(n, x0, depth){
+    n._y = PAD + depth*(CH+GAPY);
+    if(!n.children){ n._x = x0 + (n._tw - n._w)/2; return; }
+    const sum = n.children.reduce((a,c)=>a+c._tw,0) + GAPX*(n.children.length-1);
+    let x = x0 + (n._tw - sum)/2;
+    n.children.forEach(c=>{ place(c, x, depth+1); x += c._tw + GAPX; });
+    const l = n.children[0], r = n.children[n.children.length-1];
+    const mid = ((l._x + l._w/2) + (r._x + r._w/2))/2;
+    n._x = mid - n._w/2;
+  }
+  function cellX(n,i){ return n._x + i*CW + (i>=CAP ? 8 : 0); }
+
+  function draw(frame){
+    const svg = $('svg');
+    const t = frame.tree;
+    if(!t){
+      svg.setAttribute('viewBox',`0 0 ${CAP*CW+2*PAD} ${CH+2*PAD}`);
+      svg.setAttribute('width', CAP*CW+2*PAD); svg.setAttribute('height', CH+2*PAD);
+      let s=''; for(let i=0;i<CAP;i++) s+=`<rect x="${PAD+i*CW}" y="${PAD}" width="${CW}" height="${CH}" fill="#fff" stroke="#3E4E57" stroke-width="1.6"/>`;
+      svg.innerHTML = s; return;
+    }
+    layout(t,frame); place(t,PAD,0);
+    const W = t._tw + 2*PAD, H = PAD*2 + height(t)*(CH+GAPY) - GAPY + 18;
+    svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+    const maxW = Math.min(W*1.15, document.querySelector('.stage').clientWidth-24);
+    svg.setAttribute('width', Math.max(maxW, Math.min(W,300)));
+    svg.removeAttribute('height');
+    let edges='', nodes='';
+    (function walk(n){
+      const isOver = frame.over === n.id;
+      const hk = n.children ? undefined : frame.k;
+      let up = frame.upd[n.id]; up = up === undefined ? [] : [].concat(up);
+      if(n.children){
+        n.children.forEach((c,i)=>{
+          const x1 = cellX(n,i)+CW/2, y1 = n._y+CH, x2 = c._x + c._w/2, y2 = c._y;
+          edges += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#C3CBD0" stroke-width="1.8"/>`;
+        });
+        n.children.forEach(walk);
+      }
+      const cells = Math.max(CAP, n.keys.length);
+      for(let i=0;i<cells;i++){
+        const x = cellX(n,i), v = n.keys[i];
+        const outside = i>=CAP;
+        let fill = v===undefined ? '#fff' : '#E9ECEF', tc = '#1E2428', fw = 400;
+        if(v!==undefined && v===hk){ fill='#C0622C'; tc='#fff'; fw=700; }
+        else if(v!==undefined && n.children && up.includes(v)){ fill='#2E7D8A'; tc='#fff'; fw=700; }
+        else if(outside){ fill='#F6E3D6'; }
+        const stroke = outside ? '#C0622C' : '#3E4E57';
+        const dash = outside ? ' stroke-dasharray="5 3"' : '';
+        nodes += `<rect x="${x}" y="${n._y}" width="${CW}" height="${CH}" fill="${fill}" stroke="${stroke}" stroke-width="${outside?2:1.6}"${dash}/>`;
+        if(v!==undefined) nodes += `<text x="${x+CW/2}" y="${n._y+CH/2+6}" text-anchor="middle" font-size="18" font-weight="${fw}" fill="${tc}">${v}</text>`;
+      }
+      if(isOver){
+        nodes += `<rect x="${n._x-4}" y="${n._y-4}" width="${CAP*CW+8}" height="${CH+8}" fill="none" stroke="#C0622C" stroke-width="2.4" rx="3"/>`;
+        nodes += `<text x="${cellX(n,CAP)+CW/2}" y="${n._y+CH+18}" text-anchor="middle" font-size="13" font-weight="700" fill="#C0622C">taşma</text>`;
+      }
+    })(t);
+    svg.innerHTML = edges + nodes;
+  }
+
+  function show(){
+    const f = frames[cur];
+    $('title').textContent = f.title;
+    $('desc').textContent = f.desc;
+    $('stat').textContent = f.tree ? `yükseklik ${height(f.tree)} · ${countNodes(f.tree)} düğüm` : 'yükseklik 0 · 0 düğüm';
+    $('counter').textContent = `Adım ${cur} / ${frames.length-1}`;
+    $('first').disabled = $('prev').disabled = cur===0;
+    $('next').disabled = $('last').disabled = cur===frames.length-1;
+    document.querySelectorAll('.chip').forEach(c=>{
+      const i = +c.dataset.i;
+      c.classList.toggle('cur', i===f.ki);
+      c.classList.toggle('done', i<f.ki);
+    });
+    draw(f);
+  }
+
+  $('build').onclick = build;
+  $('inp').addEventListener('keydown', e=>{ if(e.key==='Enter') build(); });
+  $('cap').onchange = build;
+  $('first').onclick = ()=>{ cur=0; show(); };
+  $('last').onclick = ()=>{ cur=frames.length-1; show(); };
+  $('prev').onclick = ()=>{ if(cur>0){cur--; show();} };
+  $('next').onclick = ()=>{ if(cur<frames.length-1){cur++; show();} };
+  document.addEventListener('keydown', e=>{
+    if(e.target.tagName==='INPUT' || e.target.tagName==='SELECT') return;
+    if(e.key==='ArrowRight') $('next').click();
+    if(e.key==='ArrowLeft') $('prev').click();
+    if(e.key==='Home') $('first').click();
+    if(e.key==='End') $('last').click();
+  });
+  window.addEventListener('resize', ()=>show());
+  build();
+})();
+</script>
+</body>
+</html>
